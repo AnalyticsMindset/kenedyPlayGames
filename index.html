@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Puzzle Hub</title>
+    <style>
+        body { 
+            font-family: Arial, sans-serif; 
+            background: linear-gradient(135deg, #0f0c29, #302b63); 
+            color: #fff; 
+            text-align: center; 
+            margin: 0; 
+            padding: 20px; 
+        }
+        h1 { color: #00ffcc; margin-bottom: 10px; }
+        .tabs button { 
+            padding: 14px 28px; 
+            margin: 8px; 
+            border: none; 
+            border-radius: 50px; 
+            background: #16213e; 
+            color: white; 
+            cursor: pointer; 
+            font-weight: bold; 
+        }
+        .tabs button.active { background: #00ffcc; color: #000; }
+        .game { display: none; max-width: 700px; margin: 0 auto; }
+        .game.active { display: block; }
+        .grid-container {
+            display: flex;
+            justify-content: center;
+            margin: 25px 0;
+        }
+        .grid { 
+            display: grid; 
+            gap: 8px; 
+            background: #0a0a1f; 
+            padding: 15px; 
+            border-radius: 16px; 
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5); 
+        }
+        .tile { 
+            width: 78px; 
+            height: 78px; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            font-size: 32px; 
+            font-weight: bold; 
+            background: #e0e0ff; 
+            color: #1a1a2e; 
+            border-radius: 12px; 
+            cursor: pointer; 
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3); 
+            transition: all 0.2s; 
+        }
+        .tile:hover { transform: scale(1.05); }
+        .tile.empty { background: #1e1e2e; box-shadow: none; cursor: default; }
+        .image-tile { 
+            width: 78px; 
+            height: 78px; 
+            background-size: 312px 312px; 
+            border-radius: 12px; 
+            cursor: pointer; 
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3); 
+        }
+        button { 
+            padding: 12px 28px; 
+            margin: 12px; 
+            background: #00ffcc; 
+            color: #000; 
+            border: none; 
+            border-radius: 50px; 
+            font-weight: bold; 
+            cursor: pointer; 
+        }
+    </style>
+</head>
+<body>
+    <h1>🎮 Puzzle Hub</h1>
+    <div class="tabs">
+        <button class="active" onclick="switchTab(0)">Number Puzzle</button>
+        <button onclick="switchTab(1)">Human Face Puzzle</button>
+    </div>
+
+    <div id="game0" class="game active">
+        <h2 id="title0">Solution</h2>
+        <p>Moves: <span id="moves0">0</span> | Best: <span id="best0">—</span></p>
+        <div class="grid-container">
+            <div id="grid0" class="grid" style="grid-template-columns: repeat(4, 78px);"></div>
+        </div>
+        <button onclick="randomizeGame(0)">Randomize</button>
+        <button onclick="resetGame(0)">Show Solution</button>
+    </div>
+
+    <div id="game1" class="game">
+        <h2 id="title1">Solution</h2>
+        <p>Moves: <span id="moves1">0</span> | Best: <span id="best1">—</span></p>
+        <div class="grid-container">
+            <div id="grid1" class="grid" style="grid-template-columns: repeat(4, 78px);"></div>
+        </div>
+        <button onclick="randomizeGame(1)">Randomize</button>
+        <button onclick="resetGame(1)">Show Solution</button>
+    </div>
+
+    <script>
+        let games = [
+            { size: 4, tiles: [], moves: 0, best: Infinity, isImage: false },
+            { size: 4, tiles: [], moves: 0, best: Infinity, isImage: true }
+        ];
+
+        const faceImageUrl = "https://picsum.photos/id/64/312/312";
+
+        function createSolvedTiles(size) {
+            const total = size * size;
+            const tiles = Array.from({length: total-1}, (_, i) => i);
+            tiles.push(null);
+            return tiles;
+        }
+
+        function initGame(tab, showSolution = true) {
+            const g = games[tab];
+            g.tiles = showSolution ? createSolvedTiles(g.size) : shuffleTiles(g.size);
+            g.moves = 0;
+            renderGrid(tab);
+            loadBest(tab);
+            document.getElementById(`title${tab}`).textContent = showSolution ? "Solution" : "Play";
+        }
+
+        function shuffleTiles(size) {
+            const total = size * size;
+            let tiles = Array.from({length: total-1}, (_, i) => i);
+            tiles.push(null);
+            for (let i = tiles.length-1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i+1));
+                [tiles[i], tiles[j]] = [tiles[j], tiles[i]];
+            }
+            return tiles;
+        }
+
+        function renderGrid(tab) {
+            const g = games[tab];
+            const grid = document.getElementById(`grid${tab}`);
+            grid.innerHTML = '';
+            
+            g.tiles.forEach((val, i) => {
+                const tile = document.createElement('div');
+                if (g.isImage) {
+                    tile.classList.add('image-tile');
+                    if (val !== null) {
+                        const row = Math.floor(val / g.size);
+                        const col = val % g.size;
+                        tile.style.backgroundImage = `url('${faceImageUrl}')`;
+                        tile.style.backgroundPosition = `-${col * 78}px -${row * 78}px`;
+                        tile.style.backgroundSize = `${g.size * 78}px ${g.size * 78}px`;
+                    } else {
+                        tile.classList.add('empty');
+                    }
+                } else {
+                    tile.classList.add('tile');
+                    tile.textContent = val !== null ? val + 1 : '';
+                    if (val === null) tile.classList.add('empty');
+                }
+                tile.onclick = () => moveTile(tab, i);
+                grid.appendChild(tile);
+            });
+            document.getElementById(`moves${tab}`).textContent = g.moves;
+        }
+
+        function moveTile(tab, index) {
+            const g = games[tab];
+            const empty = g.tiles.indexOf(null);
+            const size = g.size;
+            const valid = [empty-1, empty+1, empty-size, empty+size];
+            if (valid.includes(index)) {
+                [g.tiles[index], g.tiles[empty]] = [g.tiles[empty], g.tiles[index]];
+                g.moves++;
+                renderGrid(tab);
+                checkWin(tab);
+            }
+        }
+
+        function checkWin(tab) {
+            const g = games[tab];
+            const solved = g.tiles.every((val, i) => val === i || val === null);
+            if (solved) {
+                if (g.moves < g.best) {
+                    g.best = g.moves;
+                    localStorage.setItem(`best${tab}`, g.best);
+                }
+                alert(`🎉 Congratulations! Solved in ${g.moves} moves!`);
+                loadBest(tab);
+            }
+        }
+
+        function loadBest(tab) {
+            const saved = localStorage.getItem(`best${tab}`);
+            if (saved) games[tab].best = parseInt(saved);
+            document.getElementById(`best${tab}`).textContent = games[tab].best === Infinity ? '—' : games[tab].best;
+        }
+
+        function resetGame(tab) {
+            initGame(tab, true); // Show solution
+        }
+
+        function randomizeGame(tab) {
+            initGame(tab, false); // Shuffle for playing
+        }
+
+        function switchTab(tab) {
+            document.querySelectorAll('.game').forEach(g => g.classList.remove('active'));
+            document.querySelectorAll('.tabs button').forEach((b,i) => b.classList.toggle('active', i === tab));
+            document.getElementById(`game${tab}`).classList.add('active');
+        }
+
+        window.onload = () => {
+            initGame(0, true); // Start with solution
+            initGame(1, true);
+            switchTab(0);
+        };
+    </script>
+</body>
+</html>
